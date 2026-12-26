@@ -1,0 +1,41 @@
+{
+  "name": "SiKontrakan - Manajemen Rumah Sewa",
+  "short_name": "SiKontrakan",
+  "description": "Aplikasi web manajemen rumah sewa untuk penghuni dan pengelola kontrakan.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f4f6f9",
+  "theme_color": "#0f766e",
+  "lang": "id",
+  "categories": ["business", "lifestyle", "utilities"],
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20512%20512%27%3E%3Crect%20width%3D%27512%27%20height%3D%27512%27%20rx%3D%2796%27%20fill%3D%27%230f766e%27%2F%3E%3Cpath%20d%3D%27M256%20108L92%20246h40v150h92v-86h64v86h92V246h40L256%20108z%27%20fill%3D%27%23ffffff%27%2F%3E%3C%2Fsvg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20512%20512%27%3E%3Crect%20width%3D%27512%27%20height%3D%27512%27%20fill%3D%27%230f766e%27%2F%3E%3Cpath%20d%3D%27M256%20108L92%20246h40v150h92v-86h64v86h92V246h40L256%20108z%27%20fill%3D%27%23ffffff%27%2F%3E%3C%2Fsvg%3E",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Portal Penghuni",
+      "short_name": "Penghuni",
+      "description": "Buka halaman tagihan dan laporan penghuni",
+      "url": "./index.html"
+    },
+    {
+      "name": "Panel Pengelola",
+      "short_name": "Admin",
+      "description": "Buka panel administrasi pengelola kontrakan",
+      "url": "./admin.html"
+    }
+  ]
+}
