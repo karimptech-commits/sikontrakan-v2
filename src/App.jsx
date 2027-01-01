@@ -7,6 +7,8 @@ import ReportsPage from './components/ReportsPage.jsx'
 import ProfilePage from './components/ProfilePage.jsx'
 import AdminApp from './components/AdminApp.jsx'
 import { initialBills, formatRupiah } from './data/mockData.js'
+import { useAuth } from './context/AuthContext.jsx'
+import LoginPage from './components/LoginPage.jsx'
 
 const navItems = [
   { id: 'overview', label: 'Ringkasan', icon: 'grid' },
@@ -57,6 +59,8 @@ function App() {
   const location = useLocation()
   const navigate = useNavigate()
 
+  const { session, profile, loading, signOut } = useAuth()
+
   const routeToNav = {
     '/dashboard': 'overview',
     '/bills': 'bills',
@@ -68,19 +72,17 @@ function App() {
   const activeNav = routeToNav[location.pathname] || 'overview'
   const isAdmin = location.pathname.startsWith('/admin')
 
-  const navigateTo = (page) => {
-    const routes = {
-      overview: '/dashboard',
-      bills: '/bills',
-      payments: '/payments',
-      reports: '/reports',
-      profile: '/profile',
-      help: '/dashboard',
-      settings: '/profile',
-    }
+  const handleLogout = async () => {
+  const { error } = await signOut()
 
-    navigate(routes[page] || '/dashboard')
+  if (error) {
+    console.error('Gagal logout:', error.message)
+    alert('Logout gagal. Silakan coba kembali.')
+    return
   }
+
+  navigate('/login', { replace: true })
+}
   const [activeFilter, setActiveFilter] = useState('Semua')
   const [bills, setBills] = useState(initialBills)
   const [payments, setPayments] = useState([])
@@ -157,6 +159,72 @@ function App() {
     )
   }
 
+    // Tunggu sampai status autentikasi selesai diperiksa.
+  if (loading) {
+    return (
+      <div
+        style={{
+          minHeight: '100vh',
+          display: 'grid',
+          placeItems: 'center',
+          color: 'var(--color-text-secondary)',
+        }}
+      >
+        Memeriksa sesi akun...
+      </div>
+    )
+  }
+
+  // Pengguna yang belum login hanya boleh membuka halaman login.
+  if (!session) {
+    if (location.pathname === '/login') {
+      return <LoginPage />
+    }
+
+    return <Navigate to="/login" replace />
+  }
+
+  // Session tersedia, tetapi profil belum ditemukan.
+  if (!profile) {
+    return (
+      <div
+        style={{
+          minHeight: '100vh',
+          display: 'grid',
+          placeItems: 'center',
+          padding: '24px',
+          textAlign: 'center',
+        }}
+      >
+        Profil akun tidak ditemukan. Silakan hubungi pengelola.
+      </div>
+    )
+  }
+
+  // Arahkan pengguna berdasarkan role.
+  if (profile.role === 'owner') {
+    if (
+      location.pathname === '/login' ||
+      !location.pathname.startsWith('/admin')
+    ) {
+      return <Navigate to="/admin/dashboard" replace />
+    }
+  } else if (profile.role === 'tenant') {
+    if (
+      location.pathname === '/login' ||
+      location.pathname.startsWith('/admin') ||
+      location.pathname === '/'
+    ) {
+      return <Navigate to="/dashboard" replace />
+    }
+  } else {
+    return (
+      <div style={{ padding: '40px', textAlign: 'center' }}>
+        Role akun tidak dikenali. Silakan hubungi administrator.
+      </div>
+    )
+  }
+
   if (isAdmin) {
     return (
       <AdminApp
@@ -164,6 +232,7 @@ function App() {
         bills={bills}
         onApprove={handleApprovePayment}
         onReject={handleRejectPayment}
+        onLogout={handleLogout}
         activePage={location.pathname === '/admin/payments' ? 'payments' : 'dashboard'}
         onNavigate={(page) => navigate(`/admin/${page}`)}
         onBack={() => navigate('/dashboard')}
@@ -241,6 +310,14 @@ function App() {
             <span className="avatar">BD</span>
             <span className="profile-info"><strong>Bilal Dzakwan</strong><small>Penghuni · Kamar A-12</small></span>
             <Icon name="chevron" size={17} />
+          </button>
+          <button
+            className="nav-item"
+            onClick={handleLogout}
+            style={{ color: '#f0b8b8' }}
+          >
+            <Icon name="close" size={19} />
+            <span>Keluar dari akun</span>
           </button>
         </div>
       </aside>

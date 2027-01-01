@@ -21,6 +21,7 @@ export default function AdminApp({
   onApprove,
   onReject,
   onBack,
+  onLogout,
   activePage = 'dashboard',
   onNavigate,
 }) {
@@ -102,10 +103,26 @@ export default function AdminApp({
         <div className="admin-sidebar-bottom">
           <div className="admin-user">
             <span className="admin-avatar">AD</span>
-            <span><strong>Administrator</strong><small>Pengelola hunian</small></span>
+            <span>
+              <strong>Administrator</strong>
+              <small>Pengelola hunian</small>
+            </span>
           </div>
+
           <button className="admin-back-button" onClick={onBack}>
             ← Kembali ke Portal Penghuni
+          </button>
+
+          <button
+            className="admin-back-button"
+            onClick={onLogout}
+            style={{
+              marginTop: '8px',
+              color: '#b54747',
+              borderColor: '#efdada',
+            }}
+          >
+            Keluar dari akun
           </button>
         </div>
       </aside>
