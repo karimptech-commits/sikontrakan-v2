@@ -4599,3 +4599,174 @@
     width: 100%;
   }
 }
+
+/* Tenant payment history */
+.payment-history {
+  margin-top: 22px;
+}
+
+.payment-history-list {
+  display: grid;
+  gap: 12px;
+}
+
+.payment-history-item {
+  padding: 18px;
+  border: 1px solid var(--color-border, #dce4de);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.payment-history-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.payment-history-top > div {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.payment-history-amount {
+  color: #245b4a;
+  font-size: 17px;
+  font-weight: 500;
+}
+
+.payment-history-date,
+.payment-history-verified {
+  color: var(--color-muted, #758078);
+  font-size: 11px;
+}
+
+.payment-history-status {
+  flex-shrink: 0;
+  padding: 6px 9px;
+  border-radius: 5px;
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.payment-history-status.is-pending {
+  background: #fff5e6;
+  color: #a15c0b;
+}
+
+.payment-history-status.is-approved {
+  background: #e8f3eb;
+  color: #245b4a;
+}
+
+.payment-history-status.is-rejected {
+  background: #fcebea;
+  color: #b42318;
+}
+
+.payment-history-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.payment-history-details > div {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.payment-history-details span {
+  color: var(--color-muted, #758078);
+  font-size: 11px;
+}
+
+.payment-history-details strong {
+  color: var(--color-text, #17221c);
+  font-size: 12px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.payment-history-note,
+.payment-history-information {
+  margin: 16px 0 0;
+  color: var(--color-muted, #758078);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.payment-history-admin-note {
+  margin-top: 16px;
+  padding: 12px 14px;
+  border-left: 3px solid #b42318;
+  border-radius: 4px;
+  background: #fdf3f2;
+}
+
+.payment-history-admin-note strong {
+  color: #b42318;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.payment-history-admin-note p {
+  margin: 5px 0 0;
+  color: #71302b;
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.payment-history-verified {
+  display: block;
+  margin-top: 12px;
+}
+
+.payment-history-proof {
+  display: inline-block;
+  margin-top: 14px;
+  color: #245b4a;
+  font-size: 12px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.payment-history-proof:hover {
+  text-decoration: underline;
+}
+
+.payment-history-empty {
+  padding: 22px 12px;
+  border: 1px dashed var(--color-border, #dce4de);
+  border-radius: 7px;
+  text-align: center;
+}
+
+.payment-history-empty p {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.payment-history-empty span {
+  color: var(--color-muted, #758078);
+  font-size: 11px;
+}
+
+@media (max-width: 600px) {
+  .payment-history-item {
+    padding: 14px;
+  }
+
+  .payment-history-details {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .payment-history-top {
+    flex-wrap: wrap;
+  }
+}

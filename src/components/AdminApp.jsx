@@ -1,8 +1,11 @@
-import { useMemo, useState } from 'react'
+
+import { useEffect, useMemo, useState } from 'react'
 import { formatRupiah } from '../data/mockData.js'
+import AdminReportsPage from './AdminReportsPage.jsx'
 
 const formatDate = (value) => {
   if (!value) return '-'
+
   return new Intl.DateTimeFormat('id-ID', {
     dateStyle: 'medium',
     timeStyle: 'short',
@@ -15,9 +18,21 @@ const statusLabels = {
   ditolak: 'Ditolak',
 }
 
+function getInitials(name = '') {
+  const words = name.trim().split(/\s+/).filter(Boolean)
+
+  if (words.length === 0) return 'P'
+
+  return words
+    .slice(0, 2)
+    .map((word) => word[0].toUpperCase())
+    .join('')
+}
+
 export default function AdminApp({
   payments = [],
   bills = [],
+  profile,
   onApprove,
   onReject,
   onBack,
@@ -25,23 +40,58 @@ export default function AdminApp({
   activePage = 'dashboard',
   onNavigate,
 }) {
+  const [currentPage, setCurrentPage] = useState(activePage)
   const [filter, setFilter] = useState('semua')
   const [selectedId, setSelectedId] = useState(null)
   const [adminNote, setAdminNote] = useState('')
   const [actionError, setActionError] = useState('')
+  const [isProcessing, setIsProcessing] = useState(false)
 
-  const selectedPayment = payments.find((payment) => payment.id === selectedId)
+  useEffect(() => {
+    setCurrentPage(activePage)
+  }, [activePage])
+
+  const selectedPayment = payments.find(
+    (payment) => payment.id === selectedId
+  )
 
   const filteredPayments = useMemo(() => {
     if (filter === 'semua') return payments
-    return payments.filter((payment) => payment.status === filter)
+
+    return payments.filter(
+      (payment) => payment.status === filter
+    )
   }, [payments, filter])
 
-  const pendingCount = payments.filter((payment) => payment.status === 'menunggu').length
-  const approvedPayments = payments.filter((payment) => payment.status === 'disetujui')
-  const pendingPayments = payments.filter((payment) => payment.status === 'menunggu')
-  const approvedTotal = approvedPayments.reduce((total, payment) => total + payment.totalAmount, 0)
-  const pendingTotal = pendingPayments.reduce((total, payment) => total + payment.totalAmount, 0)
+  const pendingCount = payments.filter(
+    (payment) => payment.status === 'menunggu'
+  ).length
+
+  const approvedPayments = payments.filter(
+    (payment) => payment.status === 'disetujui'
+  )
+
+  const pendingPayments = payments.filter(
+    (payment) => payment.status === 'menunggu'
+  )
+
+  const approvedTotal = approvedPayments.reduce(
+    (total, payment) => total + payment.totalAmount,
+    0
+  )
+
+  const pendingTotal = pendingPayments.reduce(
+    (total, payment) => total + payment.totalAmount,
+    0
+  )
+
+  const navigatePage = (page) => {
+    setCurrentPage(page)
+
+    if (page !== 'reports') {
+      onNavigate?.(page)
+    }
+  }
 
   const openPayment = (payment) => {
     setSelectedId(payment.id)
@@ -55,57 +105,103 @@ export default function AdminApp({
     setActionError('')
   }
 
-  const handleApprove = () => {
-    if (!selectedPayment || selectedPayment.status !== 'menunggu') return
+  const handleApprove = async () => {
+    if (!selectedPayment || selectedPayment.status !== 'menunggu') {
+      return
+    }
 
-    onApprove?.(selectedPayment.id, adminNote.trim())
-    closePayment()
+    setIsProcessing(true)
+    setActionError('')
+
+    try {
+      await onApprove?.(selectedPayment.id, adminNote.trim())
+      closePayment()
+    } catch (error) {
+      console.error('Gagal menyetujui pembayaran:', error)
+      setActionError(error.message || 'Persetujuan pembayaran gagal.')
+    } finally {
+      setIsProcessing(false)
+    }
   }
 
-  const handleReject = () => {
-    if (!selectedPayment || selectedPayment.status !== 'menunggu') return
+  const handleReject = async () => {
+    if (!selectedPayment || selectedPayment.status !== 'menunggu') {
+      return
+    }
 
     if (!adminNote.trim()) {
       setActionError('Alasan penolakan wajib diisi.')
       return
     }
 
-    onReject?.(selectedPayment.id, adminNote.trim())
-    closePayment()
+    setIsProcessing(true)
+    setActionError('')
+
+    try {
+      await onReject?.(selectedPayment.id, adminNote.trim())
+      closePayment()
+    } catch (error) {
+      console.error('Gagal menolak pembayaran:', error)
+      setActionError(error.message || 'Penolakan pembayaran gagal.')
+    } finally {
+      setIsProcessing(false)
+    }
   }
 
   return (
     <div className="admin-shell">
       <aside className="admin-sidebar">
-        <a className="admin-brand" href="#" onClick={(event) => event.preventDefault()}>
+        <a
+          className="admin-brand"
+          href="#"
+          onClick={(event) => event.preventDefault()}
+        >
           <span className="brand-mark"><span /></span>
-          <span className="brand-name">si<span>kontrakan</span></span>
+          <span className="brand-name">
+            si<span>kontrakan</span>
+          </span>
         </a>
 
-        <div className="admin-sidebar-label">WORKSPACE PENGELOLA</div>
+        <div className="admin-sidebar-label">
+          WORKSPACE PENGELOLA
+        </div>
 
         <nav className="admin-nav">
           <button
-            className={activePage === 'dashboard' ? 'active' : ''}
-            onClick={() => onNavigate('dashboard')}
+            className={currentPage === 'dashboard' ? 'active' : ''}
+            onClick={() => navigatePage('dashboard')}
           >
-            <span>▦</span> Dashboard
+            <span>▦</span>
+            Dashboard
           </button>
+
           <button
-            className={activePage === 'payments' ? 'active' : ''}
-            onClick={() => onNavigate('payments')}
+            className={currentPage === 'payments' ? 'active' : ''}
+            onClick={() => navigatePage('payments')}
           >
-            <span>▤</span> Pembayaran
+            <span>▤</span>
+            Pembayaran
             {pendingCount > 0 && <i>{pendingCount}</i>}
+          </button>
+
+          <button
+            className={currentPage === 'reports' ? 'active' : ''}
+            onClick={() => navigatePage('reports')}
+          >
+            <span>⌂</span>
+            Laporan Kerusakan
           </button>
         </nav>
 
         <div className="admin-sidebar-bottom">
           <div className="admin-user">
-            <span className="admin-avatar">AD</span>
+            <span className="admin-avatar">
+              {getInitials(profile?.full_name)}
+            </span>
+
             <span>
-              <strong>Administrator</strong>
-              <small>Pengelola hunian</small>
+              <strong>{profile?.full_name || 'Pengelola'}</strong>
+              <small>Pemilik hunian</small>
             </span>
           </div>
 
@@ -131,23 +227,36 @@ export default function AdminApp({
         <header className="admin-topbar">
           <div>
             <span>WORKSPACE / ADMINISTRATOR</span>
-            <strong>{activePage === 'dashboard' ? 'Dashboard' : 'Pembayaran'}</strong>
+            <strong>
+              {currentPage === 'dashboard'
+                ? 'Dashboard'
+                : currentPage === 'payments'
+                  ? 'Pembayaran'
+                  : 'Laporan Kerusakan'}
+            </strong>
           </div>
+
           <div className="admin-topbar-right">
-            <span className="admin-live-dot" /> Data lokal · Demo
+            <span className="admin-live-dot" />
+            Supabase · Live
           </div>
         </header>
 
         <div className="admin-content">
-          {activePage === 'dashboard' ? (
+          {currentPage === 'reports' ? (
+            <AdminReportsPage />
+          ) : currentPage === 'dashboard' ? (
             <>
               <section className="admin-heading">
                 <div>
                   <span className="admin-eyebrow">OVERVIEW</span>
                   <h1>Dashboard pengelola</h1>
-                  <p>Pantau aktivitas pembayaran dan kondisi keuangan hunian.</p>
+                  <p>
+                    Pantau aktivitas pembayaran dan kondisi keuangan hunian.
+                  </p>
                 </div>
-                <button onClick={() => onNavigate('payments')}>
+
+                <button onClick={() => navigatePage('payments')}>
                   Lihat transaksi <span>→</span>
                 </button>
               </section>
@@ -158,28 +267,42 @@ export default function AdminApp({
                   <strong>{payments.length}</strong>
                   <small>Seluruh riwayat pembayaran</small>
                 </article>
+
                 <article>
                   <span>Menunggu verifikasi</span>
                   <strong>{pendingCount}</strong>
-                  <small>{formatRupiah(pendingTotal)} menunggu pemeriksaan</small>
+                  <small>
+                    {formatRupiah(pendingTotal)} menunggu pemeriksaan
+                  </small>
                 </article>
+
                 <article>
                   <span>Pembayaran terverifikasi</span>
                   <strong>{approvedPayments.length}</strong>
-                  <small>{formatRupiah(approvedTotal)} telah disetujui</small>
+                  <small>
+                    {formatRupiah(approvedTotal)} telah disetujui
+                  </small>
                 </article>
               </section>
 
               <section className="admin-panel">
                 <div className="admin-panel-heading">
-                  <div><span>PERLU TINDAKAN</span><h2>Transaksi terbaru</h2></div>
-                  <button onClick={() => onNavigate('payments')}>Semua transaksi →</button>
+                  <div>
+                    <span>PERLU TINDAKAN</span>
+                    <h2>Transaksi terbaru</h2>
+                  </div>
+
+                  <button onClick={() => navigatePage('payments')}>
+                    Semua transaksi →
+                  </button>
                 </div>
 
                 {payments.length === 0 ? (
                   <div className="admin-empty">
                     <strong>Belum ada transaksi pembayaran</strong>
-                    <p>Transaksi yang dikirim penghuni akan muncul di sini.</p>
+                    <p>
+                      Transaksi yang dikirim penghuni akan muncul di sini.
+                    </p>
                   </div>
                 ) : (
                   <div className="admin-transaction-list">
@@ -189,17 +312,22 @@ export default function AdminApp({
                         key={payment.id}
                         onClick={() => {
                           openPayment(payment)
-                          onNavigate('payments')
+                          navigatePage('payments')
                         }}
                       >
                         <span className="admin-transaction-icon">↗</span>
+
                         <span className="admin-transaction-info">
                           <strong>{payment.tenantName}</strong>
-                          <small>{payment.id} · {payment.unitName}</small>
+                          <small>
+                            {payment.id} · {payment.unitName}
+                          </small>
                         </span>
+
                         <strong className="admin-transaction-amount">
                           {formatRupiah(payment.totalAmount)}
                         </strong>
+
                         <span className={`admin-status ${payment.status}`}>
                           {statusLabels[payment.status] || payment.status}
                         </span>
@@ -213,8 +341,16 @@ export default function AdminApp({
                 <div>
                   <span>STATUS TAGIHAN</span>
                   <h2>Ringkasan tagihan penghuni</h2>
-                  <p>{bills.filter((bill) => bill.type === 'unpaid').length} belum dibayar · {bills.filter((bill) => bill.type === 'pending').length} menunggu · {bills.filter((bill) => bill.type === 'paid').length} lunas</p>
+                  <p>
+                    {bills.filter((bill) => bill.type === 'unpaid').length}
+                    {' '}belum dibayar ·{' '}
+                    {bills.filter((bill) => bill.type === 'pending').length}
+                    {' '}menunggu ·{' '}
+                    {bills.filter((bill) => bill.type === 'paid').length}
+                    {' '}lunas
+                  </p>
                 </div>
+
                 <span className="admin-quick-icon">▤</span>
               </section>
             </>
@@ -222,22 +358,49 @@ export default function AdminApp({
             <>
               <section className="admin-heading">
                 <div>
-                  <span className="admin-eyebrow">KEUANGAN / TRANSAKSI</span>
+                  <span className="admin-eyebrow">
+                    KEUANGAN / TRANSAKSI
+                  </span>
                   <h1>Pembayaran</h1>
-                  <p>Periksa bukti transfer dan verifikasi pembayaran penghuni.</p>
+                  <p>
+                    Periksa bukti transfer dan verifikasi pembayaran penghuni.
+                  </p>
                 </div>
               </section>
 
               <section className="admin-payment-summary">
-                <div><span>Semua transaksi</span><strong>{payments.length}</strong></div>
-                <div><span>Menunggu</span><strong>{pendingCount}</strong></div>
-                <div><span>Terverifikasi</span><strong>{approvedPayments.length}</strong></div>
-                <div><span>Ditolak</span><strong>{payments.filter((payment) => payment.status === 'ditolak').length}</strong></div>
+                <div>
+                  <span>Semua transaksi</span>
+                  <strong>{payments.length}</strong>
+                </div>
+
+                <div>
+                  <span>Menunggu</span>
+                  <strong>{pendingCount}</strong>
+                </div>
+
+                <div>
+                  <span>Terverifikasi</span>
+                  <strong>{approvedPayments.length}</strong>
+                </div>
+
+                <div>
+                  <span>Ditolak</span>
+                  <strong>
+                    {payments.filter(
+                      (payment) => payment.status === 'ditolak'
+                    ).length}
+                  </strong>
+                </div>
               </section>
 
               <section className="admin-panel">
                 <div className="admin-panel-heading admin-payment-heading">
-                  <div><span>DAFTAR PEMBAYARAN</span><h2>Riwayat transaksi</h2></div>
+                  <div>
+                    <span>DAFTAR PEMBAYARAN</span>
+                    <h2>Riwayat transaksi</h2>
+                  </div>
+
                   <div className="admin-filters">
                     {[
                       ['semua', 'Semua'],
@@ -275,16 +438,46 @@ export default function AdminApp({
                           <th></th>
                         </tr>
                       </thead>
+
                       <tbody>
                         {filteredPayments.map((payment) => (
                           <tr key={payment.id}>
-                            <td><strong>{payment.id}</strong><small>{formatDate(payment.createdAt)}</small></td>
-                            <td><strong>{payment.tenantName}</strong><small>{payment.unitName}</small></td>
-                            <td>{payment.periods?.join(', ') || '-'}</td>
+                            <td>
+                              <strong>{payment.id}</strong>
+                              <small>{formatDate(payment.createdAt)}</small>
+                            </td>
+
+                            <td>
+                              <strong>{payment.tenantName}</strong>
+                              <small>{payment.unitName}</small>
+                            </td>
+
+                            <td>
+                              {payment.periods?.join(', ') || '-'}
+                            </td>
+
                             <td>{payment.methodLabel}</td>
-                            <td><strong>{formatRupiah(payment.totalAmount)}</strong></td>
-                            <td><span className={`admin-status ${payment.status}`}>{statusLabels[payment.status] || payment.status}</span></td>
-                            <td><button className="admin-detail-button" onClick={() => openPayment(payment)}>Detail</button></td>
+
+                            <td>
+                              <strong>
+                                {formatRupiah(payment.totalAmount)}
+                              </strong>
+                            </td>
+
+                            <td>
+                              <span className={`admin-status ${payment.status}`}>
+                                {statusLabels[payment.status] || payment.status}
+                              </span>
+                            </td>
+
+                            <td>
+                              <button
+                                className="admin-detail-button"
+                                onClick={() => openPayment(payment)}
+                              >
+                                Detail
+                              </button>
+                            </td>
                           </tr>
                         ))}
                       </tbody>
@@ -298,28 +491,79 @@ export default function AdminApp({
       </main>
 
       {selectedPayment && (
-        <div className="admin-modal-backdrop" onClick={closePayment}>
-          <section className="admin-payment-modal" onClick={(event) => event.stopPropagation()}>
+        <div
+          className="admin-modal-backdrop"
+          onClick={closePayment}
+        >
+          <section
+            className="admin-payment-modal"
+            onClick={(event) => event.stopPropagation()}
+          >
             <div className="admin-modal-header">
-              <div><span>DETAIL TRANSAKSI</span><h2>Verifikasi pembayaran</h2></div>
-              <button onClick={closePayment} aria-label="Tutup">×</button>
+              <div>
+                <span>DETAIL TRANSAKSI</span>
+                <h2>Verifikasi pembayaran</h2>
+              </div>
+
+              <button onClick={closePayment} aria-label="Tutup">
+                ×
+              </button>
             </div>
 
             <div className="admin-modal-body">
               <div className="admin-modal-total">
                 <span>Total pembayaran</span>
-                <strong>{formatRupiah(selectedPayment.totalAmount)}</strong>
+                <strong>
+                  {formatRupiah(selectedPayment.totalAmount)}
+                </strong>
               </div>
 
               <div className="admin-detail-grid">
-                <div><span>Nomor transaksi</span><strong>{selectedPayment.id}</strong></div>
-                <div><span>Nama pengirim</span><strong>{selectedPayment.payerName || selectedPayment.tenantName}</strong></div>
-                <div><span>Penghuni</span><strong>{selectedPayment.tenantName}</strong></div>
-                <div><span>Unit</span><strong>{selectedPayment.unitName}</strong></div>
-                <div><span>Periode</span><strong>{selectedPayment.periods?.join(', ') || '-'}</strong></div>
-                <div><span>Metode</span><strong>{selectedPayment.methodLabel}</strong></div>
-                <div><span>Dikirim pada</span><strong>{formatDate(selectedPayment.createdAt)}</strong></div>
-                <div><span>Status</span><strong>{statusLabels[selectedPayment.status]}</strong></div>
+                <div>
+                  <span>Nomor transaksi</span>
+                  <strong>{selectedPayment.id}</strong>
+                </div>
+
+                <div>
+                  <span>Nama pengirim</span>
+                  <strong>
+                    {selectedPayment.payerName || selectedPayment.tenantName}
+                  </strong>
+                </div>
+
+                <div>
+                  <span>Penghuni</span>
+                  <strong>{selectedPayment.tenantName}</strong>
+                </div>
+
+                <div>
+                  <span>Unit</span>
+                  <strong>{selectedPayment.unitName}</strong>
+                </div>
+
+                <div>
+                  <span>Periode</span>
+                  <strong>
+                    {selectedPayment.periods?.join(', ') || '-'}
+                  </strong>
+                </div>
+
+                <div>
+                  <span>Metode</span>
+                  <strong>{selectedPayment.methodLabel}</strong>
+                </div>
+
+                <div>
+                  <span>Dikirim pada</span>
+                  <strong>{formatDate(selectedPayment.createdAt)}</strong>
+                </div>
+
+                <div>
+                  <span>Status</span>
+                  <strong>
+                    {statusLabels[selectedPayment.status] || selectedPayment.status}
+                  </strong>
+                </div>
               </div>
 
               {selectedPayment.note && (
@@ -331,9 +575,17 @@ export default function AdminApp({
 
               <div className="admin-proof-section">
                 <span>BUKTI PEMBAYARAN</span>
+
                 {selectedPayment.proofImage ? (
-                  <a href={selectedPayment.proofImage} target="_blank" rel="noreferrer">
-                    <img src={selectedPayment.proofImage} alt="Bukti pembayaran penghuni" />
+                  <a
+                    href={selectedPayment.proofImage}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <img
+                      src={selectedPayment.proofImage}
+                      alt="Bukti pembayaran penghuni"
+                    />
                     <small>Buka gambar ukuran penuh ↗</small>
                   </a>
                 ) : (
@@ -343,7 +595,10 @@ export default function AdminApp({
 
               {selectedPayment.status === 'menunggu' ? (
                 <div className="admin-verification-form">
-                  <label htmlFor="admin-verification-note">Catatan pengelola</label>
+                  <label htmlFor="admin-verification-note">
+                    Catatan pengelola
+                  </label>
+
                   <textarea
                     id="admin-verification-note"
                     rows="3"
@@ -354,17 +609,42 @@ export default function AdminApp({
                     }}
                     placeholder="Catatan persetujuan atau alasan penolakan..."
                   />
-                  {actionError && <p className="admin-action-error">{actionError}</p>}
+
+                  {actionError && (
+                    <p className="admin-action-error">{actionError}</p>
+                  )}
+
                   <div className="admin-verification-actions">
-                    <button className="admin-reject-button" onClick={handleReject}>Tolak pembayaran</button>
-                    <button className="admin-approve-button" onClick={handleApprove}>Setujui pembayaran</button>
+                    <button
+                      className="admin-reject-button"
+                      onClick={handleReject}
+                      disabled={isProcessing}
+                    >
+                      {isProcessing ? 'Memproses...' : 'Tolak pembayaran'}
+                    </button>
+
+                    <button
+                      className="admin-approve-button"
+                      onClick={handleApprove}
+                      disabled={isProcessing}
+                    >
+                      {isProcessing ? 'Memproses...' : 'Setujui pembayaran'}
+                    </button>
                   </div>
                 </div>
               ) : (
                 <div className="admin-processed-note">
                   <strong>Transaksi sudah diproses</strong>
-                  <p>{selectedPayment.adminNote || 'Tidak ada catatan pengelola.'}</p>
-                  {selectedPayment.verifiedAt && <small>Diproses pada {formatDate(selectedPayment.verifiedAt)}</small>}
+                  <p>
+                    {selectedPayment.adminNote ||
+                      'Tidak ada catatan pengelola.'}
+                  </p>
+
+                  {selectedPayment.verifiedAt && (
+                    <small>
+                      Diproses pada {formatDate(selectedPayment.verifiedAt)}
+                    </small>
+                  )}
                 </div>
               )}
             </div>

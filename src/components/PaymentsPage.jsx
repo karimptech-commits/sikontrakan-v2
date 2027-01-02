@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+
+import { useEffect, useMemo, useState } from 'react'
 
 const methods = [
   { id: 'transfer', name: 'Transfer Bank', detail: 'BCA, BRI, BNI, Mandiri', icon: '↗' },
@@ -13,8 +14,34 @@ const formatRupiah = (value) =>
     maximumFractionDigits: 0,
   }).format(value)
 
-export default function PaymentsPage({ bills = [], onNavigate, onPaymentSubmitted }) {
+  const formatPaymentDate = (value) => {
+  if (!value) return '-'
+
+  return new Date(value).toLocaleString('id-ID', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  })
+}
+
+const getPaymentStatusClass = (status) => {
+  const statusClasses = {
+    'Menunggu Verifikasi': 'is-pending',
+    Disetujui: 'is-approved',
+    Ditolak: 'is-rejected',
+  }
+
+  return statusClasses[status] || ''
+}
+
+export default function PaymentsPage({
+  bills = [],
+  payments = [],
+  profile,
+  onNavigate,
+  onPaymentSubmitted,
+}) {
   const payableBills = bills.filter((bill) => bill.type === 'unpaid')
+
   const [selectedBillId, setSelectedBillId] = useState(
     () => payableBills[0]?.id ?? ''
   )
@@ -25,9 +52,13 @@ export default function PaymentsPage({ bills = [], onNavigate, onPaymentSubmitte
   const [step, setStep] = useState('form')
   const [error, setError] = useState('')
   const [submittedBill, setSubmittedBill] = useState(null)
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
   const selectedBill = useMemo(
-    () => payableBills.find((bill) => bill.id === selectedBillId) ?? payableBills[0] ?? null,
+    () =>
+      payableBills.find((bill) => bill.id === selectedBillId) ??
+      payableBills[0] ??
+      null,
     [payableBills, selectedBillId]
   )
 
@@ -35,6 +66,13 @@ export default function PaymentsPage({ bills = [], onNavigate, onPaymentSubmitte
     () => (proof ? URL.createObjectURL(proof) : null),
     [proof]
   )
+
+  // Bersihkan object URL ketika preview berubah atau komponen dilepas.
+  useEffect(() => {
+    if (!proofPreview) return
+
+    return () => URL.revokeObjectURL(proofPreview)
+  }, [proofPreview])
 
   const handleProofChange = (event) => {
     const file = event.target.files?.[0]
@@ -61,6 +99,11 @@ export default function PaymentsPage({ bills = [], onNavigate, onPaymentSubmitte
     event.preventDefault()
     setError('')
 
+    if (!selectedBill) {
+      setError('Pilih tagihan yang ingin dibayar.')
+      return
+    }
+
     if (!payerName.trim()) {
       setError('Masukkan nama pengirim pembayaran.')
       return
@@ -74,41 +117,39 @@ export default function PaymentsPage({ bills = [], onNavigate, onPaymentSubmitte
     setStep('review')
   }
 
-  const handleSubmit = () => {
-    if (!selectedBill || !proofPreview) return
+  const handleSubmit = async () => {
+    if (!selectedBill || !proof || isSubmitting) return
 
-    const now = new Date().toISOString()
-    const selectedMethod = methods.find((item) => item.id === method)
+    setError('')
+    setIsSubmitting(true)
 
-    // Simpan snapshot tagihan sebelum statusnya berubah.
-    setSubmittedBill({ ...selectedBill })
+    try {
+      if (!onPaymentSubmitted) {
+        throw new Error('Fungsi pengiriman pembayaran belum tersedia.')
+      }
 
-    // Bentuk transaksi mengikuti model data SiKontrakan original.
-    const payment = {
-      id: `PAY-${Date.now()}`,
-      tenantId: 'tenant-bilal',
-      tenantName: 'Bilal Dzakwan',
-      unitId: 'unit-a12',
-      unitName: 'Kamar A-12',
-      billIds: [selectedBill.id],
-      periods: [selectedBill.month],
-      monthCount: 1,
-      totalAmount: selectedBill.amount,
-      method,
-      methodLabel: selectedMethod?.name ?? method,
-      proofImage: proofPreview,
-      payerName: payerName.trim(),
-      note: note.trim(),
-      adminNote: '',
-      status: 'menunggu',
-      recordedBy: 'tenant',
-      verifiedBy: null,
-      createdAt: now,
-      verifiedAt: null,
+      // Kirim data asli ke App.jsx untuk diproses oleh Supabase.
+      await onPaymentSubmitted({
+        bill: { ...selectedBill },
+        method,
+        payerName: payerName.trim(),
+        note: note.trim(),
+        proof,
+      })
+
+      // Halaman sukses hanya ditampilkan setelah proses berhasil.
+      setSubmittedBill({ ...selectedBill })
+      setStep('success')
+    } catch (err) {
+      console.error('Gagal mengirim pembayaran:', err)
+
+      setError(
+        err?.message ||
+        'Pembayaran gagal dikirim. Silakan coba kembali.'
+      )
+    } finally {
+      setIsSubmitting(false)
     }
-
-    onPaymentSubmitted?.(payment)
-    setStep('success')
   }
 
   return (
@@ -119,6 +160,7 @@ export default function PaymentsPage({ bills = [], onNavigate, onPaymentSubmitte
           <h1>Pembayaran</h1>
           <p>Selesaikan tagihan kontrakan dan kirim bukti pembayaran.</p>
         </div>
+
         <button
           type="button"
           className="payment-back-button"
@@ -138,14 +180,26 @@ export default function PaymentsPage({ bills = [], onNavigate, onPaymentSubmitte
             pengelola. Status tagihan akan diperbarui setelah pembayaran
             diperiksa.
           </p>
+
           <div className="payment-success-reference">
             <span>Nomor tagihan</span>
-            <strong>{submittedBill?.id}</strong>
+            <strong>
+              {submittedBill?.invoiceNumber || submittedBill?.id}
+            </strong>
+
             <span>Total pembayaran</span>
-            <strong>{submittedBill ? formatRupiah(submittedBill.amount) : '-'}</strong>
+            <strong>
+              {submittedBill
+                ? formatRupiah(submittedBill.amount)
+                : '-'}
+            </strong>
+
             <span>Status</span>
-            <strong className="payment-pending-label">Menunggu verifikasi</strong>
+            <strong className="payment-pending-label">
+              Menunggu verifikasi
+            </strong>
           </div>
+
           <button
             type="button"
             className="payment-primary-button"
@@ -180,7 +234,9 @@ export default function PaymentsPage({ bills = [], onNavigate, onPaymentSubmitte
                   <span className="payment-step">01</span>
                   <h2>Pilih tagihan</h2>
                 </div>
-                <span className="payment-card-caption">Tagihan belum lunas</span>
+                <span className="payment-card-caption">
+                  Tagihan belum lunas
+                </span>
               </div>
 
               <div className="payment-bill-list">
@@ -198,11 +254,16 @@ export default function PaymentsPage({ bills = [], onNavigate, onPaymentSubmitte
                       checked={selectedBillId === bill.id}
                       onChange={() => setSelectedBillId(bill.id)}
                     />
+
                     <span className="payment-radio-mark" />
+
                     <span className="payment-bill-info">
                       <strong>{bill.period}</strong>
-                      <small>{bill.id} · Jatuh tempo {bill.dueDate}</small>
+                      <small>
+                        {bill.invoiceNumber || bill.id} · Jatuh tempo {bill.dueDate}
+                      </small>
                     </span>
+
                     <strong className="payment-bill-amount">
                       {formatRupiah(bill.amount)}
                     </strong>
@@ -234,11 +295,16 @@ export default function PaymentsPage({ bills = [], onNavigate, onPaymentSubmitte
                       checked={method === item.id}
                       onChange={() => setMethod(item.id)}
                     />
-                    <span className="payment-method-icon">{item.icon}</span>
+
+                    <span className="payment-method-icon">
+                      {item.icon}
+                    </span>
+
                     <span className="payment-method-info">
                       <strong>{item.name}</strong>
                       <small>{item.detail}</small>
                     </span>
+
                     <span className="payment-radio-mark" />
                   </label>
                 ))}
@@ -266,10 +332,17 @@ export default function PaymentsPage({ bills = [], onNavigate, onPaymentSubmitte
 
               <div className="payment-field">
                 <label htmlFor="payment-proof">Bukti pembayaran</label>
-                <label className="payment-upload-area" htmlFor="payment-proof">
+
+                <label
+                  className="payment-upload-area"
+                  htmlFor="payment-proof"
+                >
                   <span className="payment-upload-icon">↑</span>
-                  <strong>{proof ? proof.name : 'Pilih bukti pembayaran'}</strong>
+                  <strong>
+                    {proof ? proof.name : 'Pilih bukti pembayaran'}
+                  </strong>
                   <small>JPG, PNG, atau WEBP · Maksimal 5 MB</small>
+
                   <input
                     id="payment-proof"
                     type="file"
@@ -277,9 +350,13 @@ export default function PaymentsPage({ bills = [], onNavigate, onPaymentSubmitte
                     onChange={handleProofChange}
                   />
                 </label>
+
                 {proofPreview && (
                   <div className="payment-proof-preview">
-                    <img src={proofPreview} alt="Pratinjau bukti pembayaran" />
+                    <img
+                      src={proofPreview}
+                      alt="Pratinjau bukti pembayaran"
+                    />
                     <button
                       type="button"
                       onClick={() => setProof(null)}
@@ -302,7 +379,11 @@ export default function PaymentsPage({ bills = [], onNavigate, onPaymentSubmitte
                 />
               </div>
 
-              {error && <p className="payment-error">{error}</p>}
+              {error && (
+                <p className="payment-error" role="alert">
+                  {error}
+                </p>
+              )}
             </section>
           </div>
 
@@ -312,25 +393,40 @@ export default function PaymentsPage({ bills = [], onNavigate, onPaymentSubmitte
 
             <div className="payment-summary-row">
               <span>Periode</span>
-              <strong>{selectedBill.period}</strong>
-            </div>
-            <div className="payment-summary-row">
-              <span>Nomor tagihan</span>
-              <strong>{selectedBill.id}</strong>
-            </div>
-            <div className="payment-summary-row">
-              <span>Metode</span>
-              <strong>{methods.find((item) => item.id === method)?.name}</strong>
-            </div>
-            <div className="payment-summary-divider" />
-            <div className="payment-summary-total">
-              <span>Total pembayaran</span>
-              <strong>{formatRupiah(selectedBill.amount)}</strong>
+              <strong>{selectedBill?.period}</strong>
             </div>
 
-            <button type="submit" className="payment-primary-button">
+            <div className="payment-summary-row">
+              <span>Nomor tagihan</span>
+              <strong>
+                {selectedBill?.invoiceNumber || selectedBill?.id}
+              </strong>
+            </div>
+
+            <div className="payment-summary-row">
+              <span>Metode</span>
+              <strong>
+                {methods.find((item) => item.id === method)?.name}
+              </strong>
+            </div>
+
+            <div className="payment-summary-divider" />
+
+            <div className="payment-summary-total">
+              <span>Total pembayaran</span>
+              <strong>
+                {formatRupiah(selectedBill?.amount || 0)}
+              </strong>
+            </div>
+
+            <button
+              type="submit"
+              className="payment-primary-button"
+              disabled={isSubmitting}
+            >
               Tinjau pembayaran <span>→</span>
             </button>
+
             <p className="payment-summary-footnote">
               Pastikan nominal dan bukti pembayaran sudah sesuai sebelum
               dikirim untuk verifikasi.
@@ -338,6 +434,123 @@ export default function PaymentsPage({ bills = [], onNavigate, onPaymentSubmitte
           </aside>
         </form>
       )}
+
+      <section className="payment-history payment-card">
+  <div className="payment-card-heading">
+    <div>
+      <span className="payment-step">04</span>
+      <h2>Riwayat pembayaran</h2>
+    </div>
+
+    <span className="payment-card-caption">
+      {payments.length} transaksi
+    </span>
+  </div>
+
+  {payments.length === 0 ? (
+    <div className="payment-history-empty">
+      <p>Belum ada riwayat pembayaran.</p>
+      <span>
+        Transaksi yang sudah dikirim akan muncul di sini.
+      </span>
+    </div>
+  ) : (
+    <div className="payment-history-list">
+      {payments.map((payment) => (
+        <article
+          className="payment-history-item"
+          key={payment.id}
+        >
+          <div className="payment-history-top">
+            <div>
+              <strong className="payment-history-amount">
+                {formatRupiah(payment.totalAmount)}
+              </strong>
+
+              <span className="payment-history-date">
+                {formatPaymentDate(payment.createdAt)}
+              </span>
+            </div>
+
+            <span
+              className={`payment-history-status ${getPaymentStatusClass(
+                payment.status
+              )}`}
+            >
+              {payment.status}
+            </span>
+          </div>
+
+          <div className="payment-history-details">
+            <div>
+              <span>Periode</span>
+              <strong>
+                {payment.periods?.join(', ') || '-'}
+              </strong>
+            </div>
+
+            <div>
+              <span>Nomor tagihan</span>
+              <strong>
+                {payment.invoiceNumbers?.join(', ') || '-'}
+              </strong>
+            </div>
+
+            <div>
+              <span>Metode pembayaran</span>
+              <strong>{payment.methodLabel || '-'}</strong>
+            </div>
+
+            <div>
+              <span>Nama pengirim</span>
+              <strong>{payment.payerName || '-'}</strong>
+            </div>
+          </div>
+
+          {payment.note && (
+            <p className="payment-history-note">
+              Catatan: {payment.note}
+            </p>
+          )}
+
+          {payment.adminNote && (
+            <div className="payment-history-admin-note">
+              <strong>
+                {payment.status === 'Ditolak'
+                  ? 'Alasan penolakan'
+                  : 'Catatan pengelola'}
+              </strong>
+              <p>{payment.adminNote}</p>
+            </div>
+          )}
+
+          {payment.status === 'Menunggu Verifikasi' && (
+            <p className="payment-history-information">
+              Pembayaran sedang diperiksa oleh pengelola.
+            </p>
+          )}
+
+          {payment.verifiedAt && (
+            <span className="payment-history-verified">
+              Diperiksa: {formatPaymentDate(payment.verifiedAt)}
+            </span>
+          )}
+
+          {payment.proofImage && (
+            <a
+              className="payment-history-proof"
+              href={payment.proofImage}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Lihat bukti pembayaran →
+            </a>
+          )}
+        </article>
+      ))}
+    </div>
+  )}
+</section>
 
       {step === 'review' && selectedBill && (
         <div className="payment-review-backdrop" role="presentation">
@@ -354,32 +567,54 @@ export default function PaymentsPage({ bills = [], onNavigate, onPaymentSubmitte
             <div className="payment-review-details">
               <span>Tagihan</span>
               <strong>{selectedBill.period}</strong>
+
               <span>Nama pengirim</span>
               <strong>{payerName}</strong>
+
               <span>Metode pembayaran</span>
-              <strong>{methods.find((item) => item.id === method)?.name}</strong>
+              <strong>
+                {methods.find((item) => item.id === method)?.name}
+              </strong>
+
               <span>Bukti pembayaran</span>
               <strong>{proof?.name}</strong>
+
               <span>Total</span>
               <strong>{formatRupiah(selectedBill.amount)}</strong>
             </div>
 
-            {note && <p className="payment-review-note">Catatan: {note}</p>}
+            {note && (
+              <p className="payment-review-note">
+                Catatan: {note}
+              </p>
+            )}
+
+            {error && (
+              <p className="payment-error" role="alert">
+                {error}
+              </p>
+            )}
 
             <div className="payment-review-actions">
               <button
                 type="button"
                 className="payment-secondary-button"
-                onClick={() => setStep('form')}
+                disabled={isSubmitting}
+                onClick={() => {
+                  setError('')
+                  setStep('form')
+                }}
               >
                 Periksa lagi
               </button>
+
               <button
                 type="button"
                 className="payment-primary-button"
+                disabled={isSubmitting}
                 onClick={handleSubmit}
               >
-                Kirim pembayaran
+                {isSubmitting ? 'Mengirim...' : 'Kirim pembayaran'}
               </button>
             </div>
           </div>

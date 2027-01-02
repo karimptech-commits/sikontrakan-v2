@@ -41,24 +41,26 @@ function SearchIcon() {
   )
 }
 
-function BillsPage({ bills = [], onNavigate }) {
+function BillsPage({ bills = [], loading = false, error = '', onNavigate }) {
   const [filter, setFilter] = useState('all')
   const [search, setSearch] = useState('')
   const [selectedBill, setSelectedBill] = useState(null)
 
   const filteredBills = useMemo(() => {
-    const keyword = search.trim().toLowerCase()
+  const keyword = search.trim().toLowerCase()
 
-    return bills.filter((bill) => {
-      const matchesFilter = filter === 'all' || bill.type === filter
-      const matchesSearch =
-        !keyword ||
-        bill.month.toLowerCase().includes(keyword) ||
-        bill.id.toLowerCase().includes(keyword)
+  return bills.filter((bill) => {
+    const matchesFilter = filter === 'all' || bill.type === filter
 
-      return matchesFilter && matchesSearch
-    })
-  }, [filter, search])
+    const matchesSearch =
+      !keyword ||
+      (bill.month || '').toLowerCase().includes(keyword) ||
+      (bill.title || '').toLowerCase().includes(keyword) ||
+      (bill.invoiceNumber || bill.id || '').toLowerCase().includes(keyword)
+
+    return matchesFilter && matchesSearch
+  })
+}, [bills, filter, search])
 
   const unpaidTotal = bills
     .filter((bill) => bill.type === 'unpaid')
@@ -148,7 +150,20 @@ function BillsPage({ bills = [], onNavigate }) {
         </div>
 
         <div className="bills-table-wrap">
-          <table className="bills-table">
+          {loading && (
+            <div className="bills-empty-state">
+              <strong>Memuat tagihan...</strong>
+              <p>Sedang mengambil data tagihan dari akunmu.</p>
+            </div>
+          )}
+
+          {!loading && error && (
+            <div className="bills-empty-state">
+              <strong>Tagihan gagal dimuat</strong>
+              <p>{error}</p>
+            </div>
+          )}
+          <table className="bills-table" style={{ display: loading || error ? 'none' : undefined }}>
             <thead>
               <tr>
                 <th>TAGIHAN</th>
@@ -166,7 +181,7 @@ function BillsPage({ bills = [], onNavigate }) {
                       <span className={`table-bill-icon ${bill.type}`}><ReceiptIcon /></span>
                       <span>
                         <strong>{bill.month}</strong>
-                        <small>{bill.id}</small>
+                        <small>{bill.invoiceNumber || bill.id}</small>
                       </span>
                     </div>
                   </td>
@@ -195,7 +210,7 @@ function BillsPage({ bills = [], onNavigate }) {
 
         <div className="bills-table-footer">
           <span>Menampilkan {filteredBills.length} dari {bills.length} tagihan</span>
-          <span>Data contoh untuk pengembangan UI</span>
+          <span>Data tagihan akun penghuni</span>
         </div>
       </section>
 
@@ -228,7 +243,10 @@ function BillsPage({ bills = [], onNavigate }) {
             </div>
 
             <div className="bill-modal-details">
-              <div><span>Nomor invoice</span><strong>{selectedBill.id}</strong></div>
+              <div>
+                <span>Nomor invoice</span>
+                <strong>{selectedBill.invoiceNumber || selectedBill.id}</strong>
+              </div>
               <div><span>Periode</span><strong>{selectedBill.period}</strong></div>
               <div><span>Jatuh tempo</span><strong>{selectedBill.dueDate}</strong></div>
               <div><span>Status</span><BillStatus type={selectedBill.type}>{selectedBill.status}</BillStatus></div>
@@ -249,7 +267,7 @@ function BillsPage({ bills = [], onNavigate }) {
                 Tutup detail
               </button>
             )}
-            <small className="modal-footnote">Informasi ini menggunakan data simulasi pengembangan.</small>
+            <small className="modal-footnote">Informasi tagihan berdasarkan data akun penghuni.</small>
           </section>
         </div>
       )}

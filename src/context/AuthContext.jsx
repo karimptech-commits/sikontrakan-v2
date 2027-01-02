@@ -100,6 +100,33 @@ export function AuthProvider({ children }) {
     })
   }
 
+  const updateProfile = async (updates) => {
+    if (!session?.user) {
+      return {
+        data: null,
+        error: new Error('User belum login.'),
+      }
+    }
+
+    const { data, error } = await supabase
+      .from('profiles')
+      .update({
+        full_name: updates.full_name,
+        phone: updates.phone,
+      })
+      .eq('id', session.user.id)
+      .select('id, full_name, email, phone, role')
+      .single()
+
+    if (error) {
+      return { data: null, error }
+    }
+
+    setProfile(data)
+
+    return { data, error: null }
+  }
+
   const signOut = async () => {
     return await supabase.auth.signOut()
   }
@@ -113,6 +140,7 @@ export function AuthProvider({ children }) {
         loading,
         signIn,
         signOut,
+        updateProfile,
       }}
     >
       {children}
